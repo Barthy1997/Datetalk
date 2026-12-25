@@ -1,0 +1,1330 @@
+<!DOCTYPE html>
+<html lang="fr" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Meta PWA Mobile & Safe Area -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#E06B65" id="meta-theme-color" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DateTalk" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="description" content="DateTalk : brisez la glace lors de vos rendez-vous avec des thèmes, minuteur, roue tournante et statistiques." />
+
+  <title>DateTalk — Web App Mobile</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg">
+  <!-- Google Fonts : Inter & Playfair Display -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF7F2',
+            creamDark: '#F2ECE1',
+            coral: {
+              light: '#FDE8E8',
+              DEFAULT: '#E06B65',
+              hover: '#CC554F',
+            },
+            roseSoft: '#F8D7DA',
+            bordeaux: '#4A2525',
+            ink: '#2D2424',
+            muted: '#7A6868',
+            // Palette Mode Sombre doux (spécial restaurant)
+            night: {
+              bg: '#181414',
+              card: '#231C1C',
+              soft: '#2E2525',
+              border: '#3A2F2F',
+              text: '#F5ECE9',
+              muted: '#B6A3A0'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          boxShadow: {
+            soft: '0 10px 30px -10px rgba(74, 37, 37, 0.08)',
+            card: '0 4px 20px -2px rgba(74, 37, 37, 0.05)',
+            nav: '0 -6px 24px -6px rgba(74, 37, 37, 0.09)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Hauteur dynamique mobile et gestion safe-area */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    html, body {
+      height: 100%;
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app-shell {
+      min-height: 100dvh;
+    }
+
+    .pt-safe {
+      padding-top: var(--sat);
+    }
+
+    .pb-safe {
+      padding-bottom: calc(var(--sab) + 0.35rem);
+    }
+
+    .main-scroll {
+      padding-bottom: calc(5.5rem + var(--sab));
+    }
+
+    /* Masquer les barres de défilement horizontales */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Animation douce quand le minuteur arrive à 0 */
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(224, 107, 101, 0.35); }
+      50% { transform: scale(1.012); box-shadow: 0 0 0 12px rgba(224, 107, 101, 0); }
+    }
+    .timer-finished {
+      animation: gentlePulse 1.8s infinite ease-in-out;
+      border-color: #E06B65 !important;
+    }
+
+    /* Progression circulaire SVG */
+    .progress-ring__circle {
+      transition: stroke-dashoffset 0.35s linear, stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Transition d'apparition */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+ <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
+</head>
+<body class="bg-cream dark:bg-night-bg text-ink dark:text-night-text font-sans antialiased transition-colors duration-300 selection:bg-coral-light selection:text-bordeaux">
+
+  <!-- Coque d'application mobile (centrée façon app native sur grand écran) -->
+  <div class="app-shell w-full max-w-md mx-auto flex flex-col relative bg-cream dark:bg-night-bg sm:border-x sm:border-creamDark sm:dark:border-night-border sm:shadow-2xl">
+
+    <!-- 1. EN-TÊTE COMPACT FIXE EN HAUT -->
+    <header class="sticky top-0 z-30 pt-safe bg-cream/90 dark:bg-night-bg/90 backdrop-blur-md border-b border-creamDark/80 dark:border-night-border">
+      <div class="flex items-center justify-between px-4 h-14">
+        <!-- Logo -->
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-coral text-white flex items-center justify-center shadow-sm">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+          <h1 class="text-xl font-serif font-bold text-bordeaux dark:text-night-text tracking-tight">DateTalk</h1>
+        </div>
+       <img src="./logo.svg" alt="Logo Date_Talk" width="48" height="48">
+        <!-- Actions rapides : Mode sombre + Compteur d'avis -->
+        <div class="flex items-center gap-2">
+          <button id="dark-mode-btn" type="button" aria-label="Activer ou désactiver le mode sombre"
+            class="w-9 h-9 rounded-xl bg-white dark:bg-night-card text-bordeaux dark:text-amber-300 border border-creamDark dark:border-night-border flex items-center justify-center shadow-xs active:scale-95 transition">
+            <!-- Icône Lune (mode clair) -->
+            <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <!-- Icône Soleil (mode sombre) -->
+            <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+          </button>
+
+          <button id="open-reviews-btn" type="button"
+            class="flex items-center gap-1.5 h-9 px-3 rounded-xl bg-white dark:bg-night-card text-bordeaux dark:text-night-text text-xs font-semibold border border-creamDark dark:border-night-border shadow-xs active:scale-95 transition">
+            <svg class="w-3.5 h-3.5 text-coral" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+            </svg>
+            <span>Avis</span>
+            <span id="reviews-count-badge" class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[11px] font-bold rounded-full bg-coral text-white">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ZONE PRINCIPALE SCROLLABLE -->
+    <main class="main-scroll flex-1 px-4 pt-4 flex flex-col gap-5">
+
+      <!-- ===================================== -->
+      <!-- ONGLET 1 : DISCUTER                   -->
+      <!-- ===================================== -->
+      <div id="view-discuter" class="flex flex-col gap-5 animate-fade-in">
+
+        <!-- Sélecteur de thèmes (carrousel tactile) -->
+        <section aria-label="Thèmes de conversation" class="flex flex-col gap-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="text-[11px] font-semibold uppercase tracking-wider text-muted dark:text-night-muted">Thèmes</h2>
+            <button id="open-add-topic-btn" type="button"
+              class="text-xs font-semibold text-coral flex items-center gap-1 py-1 px-2.5 rounded-xl bg-coral-light/70 dark:bg-coral/20 active:scale-95 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              + Thème
+            </button>
+          </div>
+          <div id="topics-list" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
+            <!-- Généré dynamiquement -->
+          </div>
+        </section>
+
+        <!-- Carte Minuteur Circulaire -->
+        <section id="timer-card" class="bg-white dark:bg-night-card rounded-3xl p-5 shadow-soft border border-creamDark dark:border-night-border flex flex-col items-center text-center transition-all duration-300">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-coral-light/80 dark:bg-coral/20 text-coral text-xs font-semibold mb-1.5">
+            <span id="active-topic-emoji">✈️</span>
+            <span>Sujet en cours</span>
+          </span>
+          <h2 id="active-topic-title" class="text-xl font-serif font-bold text-bordeaux dark:text-night-text mb-3">
+            Voyages & Aventures
+          </h2>
+
+          <!-- Cercle SVG -->
+          <div class="relative w-40 h-40 flex items-center justify-center mb-4">
+            <svg class="w-full h-full" viewBox="0 0 180 180">
+              <circle class="text-creamDark dark:text-night-soft" stroke-width="10" stroke="currentColor" fill="transparent" r="78" cx="90" cy="90" />
+              <circle id="timer-progress-circle" class="progress-ring__circle text-coral" stroke-width="10" stroke-linecap="round" stroke="currentColor" fill="transparent" r="78" cx="90" cy="90" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-display" class="text-4xl font-bold tracking-tight text-bordeaux dark:text-night-text tabular-nums">05:00</span>
+              <span id="timer-status-text" class="text-[11px] font-medium text-muted dark:text-night-muted mt-0.5">Prêt à discuter</span>
+            </div>
+          </div>
+
+          <!-- Bannière fin de minuteur -->
+          <div id="timer-alert-banner" class="hidden w-full mb-3 px-3.5 py-2 rounded-2xl bg-coral-light dark:bg-coral/20 text-bordeaux dark:text-night-text text-xs font-medium flex items-center justify-center gap-2 animate-fade-in">
+            <span>✨</span>
+            <span>Temps écoulé ! Changez de sujet ou prolongez.</span>
+          </div>
+
+          <!-- Choix rapide 2 / 5 / 10 min -->
+          <div class="flex items-center gap-1.5 mb-4 bg-cream dark:bg-night-soft p-1 rounded-2xl">
+            <button type="button" data-minutes="2" class="duration-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold text-muted dark:text-night-muted transition">2 min</button>
+            <button type="button" data-minutes="5" class="duration-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-night-card text-bordeaux dark:text-night-text shadow-sm transition">5 min</button>
+            <button type="button" data-minutes="10" class="duration-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold text-muted dark:text-night-muted transition">10 min</button>
+          </div>
+
+          <!-- Contrôles -->
+          <div class="flex items-center justify-center gap-2.5 w-full max-w-[260px]">
+            <button id="timer-toggle-btn" type="button"
+              class="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-2xl bg-coral hover:bg-coral-hover text-white text-sm font-semibold shadow-sm active:scale-95 transition">
+              <svg id="timer-play-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              <svg id="timer-pause-icon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <span id="timer-toggle-label">Démarrer</span>
+            </button>
+            <button id="timer-reset-btn" type="button" aria-label="Réinitialiser"
+              class="p-3 rounded-2xl bg-cream dark:bg-night-soft text-bordeaux dark:text-night-text border border-creamDark dark:border-night-border active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- Liste des Questions -->
+        <section class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-serif font-bold text-bordeaux dark:text-night-text">Questions pour relancer</h3>
+              <p class="text-[11px] text-muted dark:text-night-muted">Cochez les questions posées</p>
+            </div>
+            <span id="questions-progress" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-cream dark:bg-night-soft text-muted dark:text-night-muted">0/0</span>
+          </div>
+
+          <ul id="questions-list" class="flex flex-col gap-2">
+            <!-- Généré dynamiquement -->
+          </ul>
+
+          <form id="add-question-form" class="flex items-center gap-2 pt-2 border-t border-creamDark dark:border-night-border">
+            <input id="new-question-input" type="text" placeholder="Ajouter une question..."
+              class="flex-1 min-w-0 px-3.5 py-2.5 rounded-2xl bg-cream dark:bg-night-soft text-sm text-ink dark:text-night-text placeholder:text-muted/70 border border-transparent focus:border-coral/50 focus:outline-none transition" />
+            <button type="submit"
+              class="px-4 py-2.5 rounded-2xl bg-bordeaux dark:bg-coral text-white text-sm font-semibold active:scale-95 transition shrink-0">
+              +
+            </button>
+          </form>
+        </section>
+
+        <!-- Donner mon avis rapide -->
+        <section class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3">
+          <div>
+            <h3 class="text-base font-serif font-bold text-bordeaux dark:text-night-text">Donner mon avis</h3>
+            <p class="text-[11px] text-muted dark:text-night-muted">Ressenti sur <span id="review-topic-name" class="font-semibold text-bordeaux dark:text-night-text">Voyages & Aventures</span></p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-mood="J'adore" data-emoji="😍"
+              class="mood-btn flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 rounded-2xl bg-cream dark:bg-night-soft border-2 border-transparent active:scale-95 transition">
+              <span class="text-2xl">😍</span>
+              <span class="text-xs font-semibold text-bordeaux dark:text-night-text">J'adore</span>
+            </button>
+            <button type="button" data-mood="Sympa" data-emoji="😊"
+              class="mood-btn flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 rounded-2xl bg-cream dark:bg-night-soft border-2 border-transparent active:scale-95 transition">
+              <span class="text-2xl">😊</span>
+              <span class="text-xs font-semibold text-bordeaux dark:text-night-text">Sympa</span>
+            </button>
+            <button type="button" data-mood="Bof" data-emoji="🤔"
+              class="mood-btn flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 rounded-2xl bg-cream dark:bg-night-soft border-2 border-transparent active:scale-95 transition">
+              <span class="text-2xl">🤔</span>
+              <span class="text-xs font-semibold text-bordeaux dark:text-night-text">Bof</span>
+            </button>
+          </div>
+
+          <textarea id="review-note-input" rows="2" placeholder="Un souvenir ou une anecdote à noter..."
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-cream dark:bg-night-soft text-sm text-ink dark:text-night-text placeholder:text-muted/70 border border-transparent focus:border-coral/50 focus:outline-none transition resize-none"></textarea>
+
+          <button id="save-review-btn" type="button"
+            class="w-full py-3 rounded-2xl bg-coral hover:bg-coral-hover text-white text-sm font-semibold shadow-sm active:scale-95 transition">
+            Enregistrer l'avis
+          </button>
+        </section>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ONGLET 2 : ROUE TOURNANTE             -->
+      <!-- ===================================== -->
+      <div id="view-roue" class="hidden flex-col items-center gap-5 animate-fade-in">
+        <div class="w-full bg-white dark:bg-night-card rounded-3xl p-5 shadow-soft border border-creamDark dark:border-night-border flex flex-col items-center text-center gap-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-coral-light/80 dark:bg-coral/20 text-coral text-xs font-semibold mb-1.5">
+              <span id="wheel-topic-emoji">✈️</span>
+              <span id="wheel-topic-name">Voyages & Aventures</span>
+            </span>
+            <h2 class="text-xl font-serif font-bold text-bordeaux dark:text-night-text">Roue des questions</h2>
+            <p id="wheel-subtitle" class="text-xs text-muted dark:text-night-muted mt-0.5">Tire au sort une question non posée</p>
+          </div>
+
+          <!-- Grande roue Canvas responsive -->
+          <div class="relative w-full max-w-[300px] aspect-square flex items-center justify-center my-1">
+            <!-- Flèche de sélection -->
+            <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-10 w-0 h-0 border-l-[14px] border-l-transparent border-r-[14px] border-r-transparent border-t-[24px] border-t-bordeaux dark:border-t-white drop-shadow-md"></div>
+            <canvas id="wheel-canvas" width="320" height="320" class="w-full h-full rounded-full shadow-soft border-4 border-creamDark dark:border-night-border"></canvas>
+            <div class="absolute w-11 h-11 rounded-full bg-white dark:bg-night-card border-4 border-coral shadow-md flex items-center justify-center text-base pointer-events-none">
+              ✨
+            </div>
+          </div>
+
+          <button id="spin-wheel-btn" type="button"
+            class="w-full py-3.5 px-5 rounded-2xl bg-coral hover:bg-coral-hover text-white text-base font-semibold shadow-sm active:scale-95 transition flex items-center justify-center gap-2">
+            <span>🎲</span>
+            <span id="spin-wheel-label">Tourner la roue</span>
+          </button>
+
+          <!-- Carte de résultat -->
+          <div id="wheel-result-card" class="hidden w-full p-4 rounded-2xl bg-cream dark:bg-night-soft border border-coral/30 flex flex-col gap-3 animate-fade-in">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-coral">Question tirée au sort</span>
+            <p id="wheel-result-text" class="text-base font-medium text-bordeaux dark:text-night-text leading-snug"></p>
+            <div class="flex items-center gap-2 pt-1">
+              <button id="wheel-mark-done-btn" type="button"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-bordeaux dark:bg-coral text-white text-xs font-semibold active:scale-95 transition">
+                ✓ Marquer comme posée
+              </button>
+              <button id="wheel-spin-again-btn" type="button"
+                class="py-2.5 px-3.5 rounded-xl bg-white dark:bg-night-card text-bordeaux dark:text-night-text border border-creamDark dark:border-night-border text-xs font-semibold active:scale-95 transition">
+                Relancer
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ONGLET 3 : STATISTIQUES               -->
+      <!-- ===================================== -->
+      <div id="view-stats" class="hidden flex-col gap-5 animate-fade-in">
+        <!-- Cartes KPI -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border">
+            <span class="text-xs font-medium text-muted dark:text-night-muted">Total avis</span>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="stat-total-reviews" class="text-3xl font-bold text-bordeaux dark:text-night-text tabular-nums">0</span>
+              <span class="text-xs text-coral font-medium">retours</span>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border">
+            <span class="text-xs font-medium text-muted dark:text-night-muted">Temps total</span>
+            <div class="flex items-baseline gap-1.5 mt-1">
+              <span id="stat-total-time" class="text-3xl font-bold text-bordeaux dark:text-night-text tabular-nums">00:00</span>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border">
+            <span class="text-xs font-medium text-muted dark:text-night-muted">Questions posées</span>
+            <div class="flex items-baseline gap-2 mt-1">
+              <span id="stat-questions-done" class="text-2xl font-bold text-bordeaux dark:text-night-text tabular-nums">0/0</span>
+              <span id="stat-questions-pct" class="text-[11px] font-bold text-coral bg-coral-light/80 dark:bg-coral/20 px-1.5 py-0.5 rounded-full">0%</span>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-night-card rounded-3xl p-4 shadow-card border border-creamDark dark:border-night-border">
+            <span class="text-xs font-medium text-muted dark:text-night-muted">Humeur top</span>
+            <div class="flex items-center gap-1.5 mt-1.5">
+              <span id="stat-top-mood-emoji" class="text-2xl">✨</span>
+              <span id="stat-top-mood-label" class="text-base font-bold text-bordeaux dark:text-night-text truncate">—</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barres visuelles J'adore / Sympa / Bof -->
+        <div class="bg-white dark:bg-night-card rounded-3xl p-5 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3.5">
+          <h3 class="text-base font-serif font-bold text-bordeaux dark:text-night-text">Répartition des avis</h3>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-bordeaux dark:text-night-text">😍 J'adore</span>
+              <span id="mood-stat-jadore-text" class="text-muted dark:text-night-muted tabular-nums">0 (0%)</span>
+            </div>
+            <div class="w-full h-3 bg-cream dark:bg-night-soft rounded-full overflow-hidden">
+              <div id="mood-stat-jadore-bar" class="h-full bg-coral rounded-full transition-all duration-500" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-bordeaux dark:text-night-text">😊 Sympa</span>
+              <span id="mood-stat-sympa-text" class="text-muted dark:text-night-muted tabular-nums">0 (0%)</span>
+            </div>
+            <div class="w-full h-3 bg-cream dark:bg-night-soft rounded-full overflow-hidden">
+              <div id="mood-stat-sympa-bar" class="h-full bg-amber-400 rounded-full transition-all duration-500" style="width:0%"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-xs font-semibold">
+              <span class="text-bordeaux dark:text-night-text">🤔 Bof</span>
+              <span id="mood-stat-bof-text" class="text-muted dark:text-night-muted tabular-nums">0 (0%)</span>
+            </div>
+            <div class="w-full h-3 bg-cream dark:bg-night-soft rounded-full overflow-hidden">
+              <div id="mood-stat-bof-bar" class="h-full bg-muted/50 rounded-full transition-all duration-500" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Classement des thèmes -->
+        <div class="bg-white dark:bg-night-card rounded-3xl p-5 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3">
+          <h3 class="text-base font-serif font-bold text-bordeaux dark:text-night-text">Classement des thèmes</h3>
+          <div id="stat-topics-ranking" class="flex flex-col gap-2.5">
+            <!-- Généré dynamiquement -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================== -->
+      <!-- ONGLET 4 : DONNÉES & INSTALLATION     -->
+      <!-- ===================================== -->
+      <div id="view-donnees" class="hidden flex-col gap-5 animate-fade-in">
+        <!-- Sauvegarde JSON -->
+        <section class="bg-white dark:bg-night-card rounded-3xl p-5 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3.5">
+          <div>
+            <h2 class="text-lg font-serif font-bold text-bordeaux dark:text-night-text">Sauvegarde & JSON</h2>
+            <p class="text-xs text-muted dark:text-night-muted mt-1">
+              Vos thèmes, questions, avis et temps sont sauvegardés automatiquement dans votre téléphone (<code class="px-1 py-0.5 rounded bg-cream dark:bg-night-soft">localStorage</code>).
+            </p>
+          </div>
+
+          <button id="export-json-btn" type="button"
+            class="w-full py-3.5 px-4 rounded-2xl bg-bordeaux dark:bg-coral text-white text-sm font-semibold shadow-sm active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Exporter datetalk-data.json
+          </button>
+
+          <button id="import-json-btn" type="button"
+            class="w-full py-3.5 px-4 rounded-2xl bg-cream dark:bg-night-soft text-bordeaux dark:text-night-text border border-creamDark dark:border-night-border text-sm font-semibold active:scale-95 transition flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-coral" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Importer un fichier JSON
+          </button>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="hidden" />
+        </section>
+
+        <!-- Installer l'application -->
+        <section class="bg-white dark:bg-night-card rounded-3xl p-5 shadow-card border border-creamDark dark:border-night-border flex flex-col gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xl">📲</span>
+            <h3 class="text-base font-serif font-bold text-bordeaux dark:text-night-text">Installer l'app</h3>
+          </div>
+          <div class="text-xs text-muted dark:text-night-muted leading-relaxed space-y-2">
+            <p><strong class="text-bordeaux dark:text-night-text">iPhone (Safari) :</strong> appuyez sur <em>Partager</em> puis <em>Sur l'écran d'accueil</em>.</p>
+            <p><strong class="text-bordeaux dark:text-night-text">Android (Chrome) :</strong> ouvrez le menu <em>⋮</em> puis appuyez sur <em>Installer l'application</em> ou <em>Ajouter à l'écran d'accueil</em>.</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- 2. BARRE DE NAVIGATION FIXE EN BAS (BOTTOM TAB BAR) -->
+    <nav aria-label="Navigation principale" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-30 pb-safe bg-white/95 dark:bg-night-card/95 backdrop-blur-md border-t border-creamDark dark:border-night-border shadow-nav">
+      <div class="grid grid-cols-4 h-16 px-1">
+        <button type="button" data-tab="discuter" class="nav-tab flex flex-col items-center justify-center gap-1 text-coral font-semibold transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+          </svg>
+          <span class="text-[11px]">Discuter</span>
+        </button>
+
+        <button type="button" data-tab="roue" class="nav-tab flex flex-col items-center justify-center gap-1 text-muted dark:text-night-muted font-medium transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="text-[11px]">Roue</span>
+        </button>
+
+        <button type="button" data-tab="stats" class="nav-tab flex flex-col items-center justify-center gap-1 text-muted dark:text-night-muted font-medium transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span class="text-[11px]">Stats</span>
+        </button>
+
+        <button type="button" data-tab="donnees" class="nav-tab flex flex-col items-center justify-center gap-1 text-muted dark:text-night-muted font-medium transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+          </svg>
+          <span class="text-[11px]">Données</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- TOAST DE NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-2xl bg-bordeaux dark:bg-coral text-white text-xs font-semibold shadow-lg flex items-center gap-2 animate-fade-in">
+    <span id="toast-icon">✨</span>
+    <span id="toast-message">Action effectuée</span>
+  </div>
+
+  <!-- MODALE : AJOUTER UN THÈME -->
+  <div id="add-topic-modal" class="fixed inset-0 z-40 hidden bg-bordeaux/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md bg-white dark:bg-night-card rounded-t-3xl sm:rounded-3xl p-6 shadow-xl animate-fade-in pb-safe">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-serif font-bold text-bordeaux dark:text-night-text">Nouveau thème</h3>
+        <button id="close-add-topic-btn" type="button" class="p-2 rounded-xl text-muted hover:bg-cream dark:hover:bg-night-soft transition" aria-label="Fermer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <form id="add-topic-form" class="flex flex-col gap-3.5">
+        <div>
+          <label for="new-topic-title" class="block text-xs font-semibold text-muted dark:text-night-muted mb-1">Nom du thème</label>
+          <input id="new-topic-title" type="text" required placeholder="Ex : Musique & Concerts"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-cream dark:bg-night-soft text-sm text-ink dark:text-night-text border border-transparent focus:border-coral/50 focus:outline-none" />
+        </div>
+        <div>
+          <label for="new-topic-emoji" class="block text-xs font-semibold text-muted dark:text-night-muted mb-1">Emoji</label>
+          <div class="flex items-center gap-1.5 mb-2 flex-wrap">
+            <button type="button" data-emoji="🎵" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">🎵</button>
+            <button type="button" data-emoji="🍕" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">🍕</button>
+            <button type="button" data-emoji="📚" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">📚</button>
+            <button type="button" data-emoji="🌍" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">🌍</button>
+            <button type="button" data-emoji="🎨" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">🎨</button>
+            <button type="button" data-emoji="🌙" class="emoji-preset w-9 h-9 rounded-xl bg-cream dark:bg-night-soft text-lg flex items-center justify-center">🌙</button>
+          </div>
+          <input id="new-topic-emoji" type="text" maxlength="2" placeholder="🎵"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-cream dark:bg-night-soft text-sm text-ink dark:text-night-text border border-transparent focus:border-coral/50 focus:outline-none" />
+        </div>
+        <div>
+          <label for="new-topic-question" class="block text-xs font-semibold text-muted dark:text-night-muted mb-1">Première question (optionnel)</label>
+          <input id="new-topic-question" type="text" placeholder="Ex : Ton meilleur souvenir de concert ?"
+            class="w-full px-3.5 py-2.5 rounded-2xl bg-cream dark:bg-night-soft text-sm text-ink dark:text-night-text border border-transparent focus:border-coral/50 focus:outline-none" />
+        </div>
+        <button type="submit" class="mt-1 w-full py-3 rounded-2xl bg-coral hover:bg-coral-hover text-white font-semibold active:scale-95 transition">
+          Créer le thème
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE : HISTORIQUE DES AVIS -->
+  <div id="reviews-modal" class="fixed inset-0 z-40 hidden bg-bordeaux/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="w-full max-w-md max-h-[82dvh] bg-white dark:bg-night-card rounded-t-3xl sm:rounded-3xl p-6 shadow-xl flex flex-col animate-fade-in pb-safe">
+      <div class="flex items-center justify-between mb-4 shrink-0">
+        <div>
+          <h3 class="text-lg font-serif font-bold text-bordeaux dark:text-night-text">Mes avis enregistrés</h3>
+          <p class="text-xs text-muted dark:text-night-muted">Vos moments forts de ce rendez-vous</p>
+        </div>
+        <button id="close-reviews-btn" type="button" class="p-2 rounded-xl text-muted hover:bg-cream dark:hover:bg-night-soft transition" aria-label="Fermer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div id="reviews-modal-list" class="flex-1 overflow-y-auto flex flex-col gap-2.5 pr-1"></div>
+      <div id="reviews-modal-footer" class="pt-4 mt-2 border-t border-creamDark dark:border-night-border flex justify-end shrink-0 hidden">
+        <button id="clear-reviews-btn" type="button" class="text-xs font-semibold text-muted hover:text-coral transition">Tout effacer</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // DONNÉES & PERSISTANCE
+    // ==========================================
+    const DEFAULT_TOPICS = [
+      {
+        id: 'voyages',
+        emoji: '✈️',
+        title: 'Voyages & Aventures',
+        questions: [
+          { text: "Quelle destination t'a le plus marqué jusqu'ici ?", done: false },
+          { text: "Plutôt road-trip improvisé ou hôtel tout confort ?", done: false },
+          { text: "Quel est ton plus drôle imprévu de voyage ?", done: false },
+          { text: "Si tu partais demain pour une semaine, tu irais où ?", done: false }
+        ]
+      },
+      {
+        id: 'cinema',
+        emoji: '🎬',
+        title: 'Cinéma & Séries',
+        questions: [
+          { text: "Quel film pourrais-tu revoir sans jamais te lasser ?", done: false },
+          { text: "Un plaisir coupable que tu regardes en cachette ?", done: false },
+          { text: "Dans quel univers de film aimerais-tu vivre un jour ?", done: false },
+          { text: "Pop-corn sucré, salé ou rien du tout ?", done: false }
+        ]
+      },
+      {
+        id: 'reves',
+        emoji: '✨',
+        title: 'Rêves & Ambitions',
+        questions: [
+          { text: "Quel projet un peu fou aimerais-tu réaliser bientôt ?", done: false },
+          { text: "Si l'argent n'était plus un souci, tu ferais quoi de tes journées ?", done: false },
+          { text: "Un talent que tu rêves d'apprendre ?", done: false },
+          { text: "De quoi es-tu le plus fier jusqu'ici ?", done: false }
+        ]
+      },
+      {
+        id: 'fun',
+        emoji: '😄',
+        title: 'Fun & Insolite',
+        questions: [
+          { text: "Quelle est ton opinion impopulaire assumée ?", done: false },
+          { text: "Quel talent inutile maîtrises-tu parfaitement ?", done: false },
+          { text: "Quelle est la chose la plus spontanée que tu aies faite ?", done: false }
+        ]
+      },
+      {
+        id: 'amour',
+        emoji: '❤️',
+        title: 'Amour & Relations',
+        questions: [
+          { text: "Qu'est-ce qui te fait craquer en premier chez quelqu'un ?", done: false },
+          { text: "Comment décrirais-tu ton rendez-vous idéal ?", done: false },
+          { text: "Plutôt grandes déclarations ou petites attentions ?", done: false }
+        ]
+      }
+    ];
+
+    const STORAGE_KEYS = {
+      topics: 'datetalk_topics_v1',
+      reviews: 'datetalk_reviews_v1',
+      timeByTopic: 'datetalk_time_by_topic_v1',
+      darkMode: 'datetalk_dark_mode_v1'
+    };
+
+    const loadJSON = (key, fallback) => {
+      try {
+        const s = localStorage.getItem(key);
+        return s ? JSON.parse(s) : fallback;
+      } catch { return fallback; }
+    };
+
+    let state = {
+      topics: loadJSON(STORAGE_KEYS.topics, JSON.parse(JSON.stringify(DEFAULT_TOPICS))),
+      reviews: loadJSON(STORAGE_KEYS.reviews, []),
+      timeByTopic: loadJSON(STORAGE_KEYS.timeByTopic, {}),
+      darkMode: localStorage.getItem(STORAGE_KEYS.darkMode) === 'true',
+      activeTopicId: null,
+      activeTab: 'discuter',
+      selectedMood: null,
+      timer: {
+        durationSeconds: 300,
+        remainingSeconds: 300,
+        intervalId: null,
+        isRunning: false
+      }
+    };
+    state.activeTopicId = state.topics[0]?.id || null;
+
+    const saveTopics = () => { try { localStorage.setItem(STORAGE_KEYS.topics, JSON.stringify(state.topics)); } catch {} };
+    const saveReviews = () => { try { localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(state.reviews)); } catch {} };
+    const saveTimeByTopic = () => { try { localStorage.setItem(STORAGE_KEYS.timeByTopic, JSON.stringify(state.timeByTopic)); } catch {} };
+    const getActiveTopic = () => state.topics.find(t => t.id === state.activeTopicId) || state.topics[0];
+
+    const escapeHtml = (str) => String(str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+
+    const formatTime = (secs) => {
+      const m = Math.floor(secs / 60);
+      const s = secs % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    };
+
+    // ==========================================
+    // MODE SOMBRE DOUX (RESTAURANT)
+    // ==========================================
+    const darkModeBtn = document.getElementById('dark-mode-btn');
+    const iconMoon = document.getElementById('icon-moon');
+    const iconSun = document.getElementById('icon-sun');
+    const metaThemeColor = document.getElementById('meta-theme-color');
+
+    function applyTheme() {
+      if (state.darkMode) {
+        document.documentElement.classList.add('dark');
+        iconMoon.classList.add('hidden');
+        iconSun.classList.remove('hidden');
+        metaThemeColor.setAttribute('content', '#181414');
+      } else {
+        document.documentElement.classList.remove('dark');
+        iconMoon.classList.remove('hidden');
+        iconSun.classList.add('hidden');
+        metaThemeColor.setAttribute('content', '#E06B65');
+      }
+    }
+
+    darkModeBtn.addEventListener('click', () => {
+      state.darkMode = !state.darkMode;
+      localStorage.setItem(STORAGE_KEYS.darkMode, String(state.darkMode));
+      applyTheme();
+    });
+
+    // ==========================================
+    // TOAST
+    // ==========================================
+    const toastEl = document.getElementById('toast');
+    const toastIconEl = document.getElementById('toast-icon');
+    const toastMessageEl = document.getElementById('toast-message');
+    let toastTimer = null;
+
+    function showToast(msg, icon = '✨') {
+      toastIconEl.textContent = icon;
+      toastMessageEl.textContent = msg;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.add('hidden'), 2400);
+    }
+
+    // ==========================================
+    // NAVIGATION PAR BOTTOM TAB BAR
+    // ==========================================
+    const navTabs = document.querySelectorAll('.nav-tab');
+    const views = {
+      discuter: document.getElementById('view-discuter'),
+      roue: document.getElementById('view-roue'),
+      stats: document.getElementById('view-stats'),
+      donnees: document.getElementById('view-donnees')
+    };
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      Object.entries(views).forEach(([key, el]) => {
+        if (key === tab) {
+          el.classList.remove('hidden');
+          el.classList.add('flex');
+        } else {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }
+      });
+
+      navTabs.forEach(btn => {
+        const isCurrent = btn.dataset.tab === tab;
+        btn.classList.toggle('text-coral', isCurrent);
+        btn.classList.toggle('font-semibold', isCurrent);
+        btn.classList.toggle('text-muted', !isCurrent);
+        btn.classList.toggle('dark:text-night-muted', !isCurrent);
+        btn.classList.toggle('font-medium', !isCurrent);
+      });
+
+      if (tab === 'roue') {
+        prepareWheelItems();
+        drawWheel();
+      } else if (tab === 'stats') {
+        renderStats();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    navTabs.forEach(btn => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+    // ==========================================
+    // THÈMES & QUESTIONS
+    // ==========================================
+    const topicsListEl = document.getElementById('topics-list');
+    const activeTopicEmojiEl = document.getElementById('active-topic-emoji');
+    const activeTopicTitleEl = document.getElementById('active-topic-title');
+    const reviewTopicNameEl = document.getElementById('review-topic-name');
+    const questionsListEl = document.getElementById('questions-list');
+    const questionsProgressEl = document.getElementById('questions-progress');
+    const addQuestionForm = document.getElementById('add-question-form');
+    const newQuestionInput = document.getElementById('new-question-input');
+
+    function renderTopics() {
+      topicsListEl.innerHTML = '';
+      state.topics.forEach(topic => {
+        const isActive = topic.id === state.activeTopicId;
+        const isCustom = String(topic.id).startsWith('custom_');
+
+        const pill = document.createElement('div');
+        pill.className = `shrink-0 flex items-center rounded-full border transition ${
+          isActive
+            ? 'bg-coral text-white border-coral shadow-sm'
+            : 'bg-white dark:bg-night-card text-bordeaux dark:text-night-text border-creamDark dark:border-night-border'
+        }`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `flex items-center gap-1.5 ${isCustom ? 'pl-3.5 pr-1.5' : 'px-3.5'} py-2 text-xs font-semibold active:scale-95`;
+        btn.innerHTML = `<span>${topic.emoji || '💬'}</span><span>${escapeHtml(topic.title)}</span>`;
+        btn.addEventListener('click', () => {
+          if (state.activeTopicId === topic.id) return;
+          state.activeTopicId = topic.id;
+          pauseTimer();
+          resetTimer();
+          renderAll();
+        });
+        pill.appendChild(btn);
+
+        if (isCustom) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = `pr-2.5 pl-1 py-2 opacity-75 hover:opacity-100 ${isActive ? 'text-white' : 'text-muted'}`;
+          delBtn.innerHTML = `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`;
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.topics.length <= 1) return showToast('Gardez au moins un thème', '⚠️');
+            state.topics = state.topics.filter(t => t.id !== topic.id);
+            if (state.activeTopicId === topic.id) state.activeTopicId = state.topics[0].id;
+            saveTopics();
+            renderAll();
+            showToast('Thème supprimé', '🗑️');
+          });
+          pill.appendChild(delBtn);
+        }
+
+        topicsListEl.appendChild(pill);
+      });
+    }
+
+    function renderActiveTopic() {
+      const topic = getActiveTopic();
+      if (!topic) return;
+      activeTopicEmojiEl.textContent = topic.emoji || '💬';
+      activeTopicTitleEl.textContent = topic.title;
+      reviewTopicNameEl.textContent = topic.title;
+
+      const doneCount = topic.questions.filter(q => q.done).length;
+      questionsProgressEl.textContent = `${doneCount}/${topic.questions.length}`;
+      questionsListEl.innerHTML = '';
+
+      if (topic.questions.length === 0) {
+        questionsListEl.innerHTML = `<li class="text-xs text-muted dark:text-night-muted italic py-2 text-center">Aucune question. Ajoutez-en une ci-dessous !</li>`;
+        return;
+      }
+
+      topic.questions.forEach((q, idx) => {
+        const li = document.createElement('li');
+        li.className = `flex items-start justify-between gap-2 p-3 rounded-2xl border transition ${
+          q.done
+            ? 'bg-cream/60 dark:bg-night-soft/50 border-transparent text-muted dark:text-night-muted'
+            : 'bg-cream/40 dark:bg-night-soft border-creamDark dark:border-night-border text-ink dark:text-night-text'
+        }`;
+
+        const toggle = document.createElement('div');
+        toggle.className = 'flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer';
+        toggle.innerHTML = `
+          <span class="mt-0.5 w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+            q.done ? 'bg-coral border-coral text-white' : 'border-muted/40 bg-white dark:bg-night-card'
+          }">
+            ${q.done ? '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>' : ''}
+          </span>
+          <span class="text-sm leading-snug break-words ${q.done ? 'line-through opacity-75' : ''}">${escapeHtml(q.text)}</span>
+        `;
+        toggle.addEventListener('click', () => {
+          topic.questions[idx].done = !topic.questions[idx].done;
+          saveTopics();
+          renderActiveTopic();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.ariaLabel = 'Supprimer la question';
+        delBtn.className = 'p-1.5 -m-1 rounded-xl text-muted/60 hover:text-coral transition shrink-0';
+        delBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>`;
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          topic.questions.splice(idx, 1);
+          saveTopics();
+          renderActiveTopic();
+          showToast('Question supprimée', '🗑️');
+        });
+
+        li.appendChild(toggle);
+        li.appendChild(delBtn);
+        questionsListEl.appendChild(li);
+      });
+    }
+
+    addQuestionForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = newQuestionInput.value.trim();
+      if (!text) return;
+      getActiveTopic().questions.push({ text, done: false });
+      newQuestionInput.value = '';
+      saveTopics();
+      renderActiveTopic();
+      showToast('Question ajoutée !', '💬');
+    });
+
+    // ==========================================
+    // MINUTEUR CIRCULAIRE
+    // ==========================================
+    const timerCardEl = document.getElementById('timer-card');
+    const timerDisplayEl = document.getElementById('timer-display');
+    const timerStatusTextEl = document.getElementById('timer-status-text');
+    const timerCircle = document.getElementById('timer-progress-circle');
+    const timerAlertBanner = document.getElementById('timer-alert-banner');
+    const timerToggleBtn = document.getElementById('timer-toggle-btn');
+    const timerToggleLabel = document.getElementById('timer-toggle-label');
+    const timerPlayIcon = document.getElementById('timer-play-icon');
+    const timerPauseIcon = document.getElementById('timer-pause-icon');
+    const timerResetBtn = document.getElementById('timer-reset-btn');
+    const durationBtns = document.querySelectorAll('.duration-btn');
+
+    const CIRCUMFERENCE = 2 * Math.PI * 78;
+    timerCircle.style.strokeDasharray = `${CIRCUMFERENCE} ${CIRCUMFERENCE}`;
+
+    function updateTimerUI() {
+      const { durationSeconds, remainingSeconds, isRunning } = state.timer;
+      timerDisplayEl.textContent = formatTime(remainingSeconds);
+      const frac = durationSeconds > 0 ? remainingSeconds / durationSeconds : 0;
+      timerCircle.style.strokeDashoffset = CIRCUMFERENCE - frac * CIRCUMFERENCE;
+
+      if (remainingSeconds === 0) {
+        timerStatusTextEl.textContent = 'Terminé !';
+        timerCardEl.classList.add('timer-finished');
+        timerAlertBanner.classList.remove('hidden');
+        timerToggleLabel.textContent = 'Démarrer';
+        timerPlayIcon.classList.remove('hidden');
+        timerPauseIcon.classList.add('hidden');
+      } else {
+        timerCardEl.classList.remove('timer-finished');
+        timerAlertBanner.classList.add('hidden');
+        timerStatusTextEl.textContent = isRunning ? 'Discussion en cours...' : (remainingSeconds === durationSeconds ? 'Prêt à discuter' : 'En pause');
+        timerToggleLabel.textContent = isRunning ? 'Pause' : 'Démarrer';
+        timerPlayIcon.classList.toggle('hidden', isRunning);
+        timerPauseIcon.classList.toggle('hidden', !isRunning);
+      }
+    }
+
+    function startTimer() {
+      if (state.timer.remainingSeconds <= 0) state.timer.remainingSeconds = state.timer.durationSeconds;
+      if (state.timer.isRunning) return;
+      state.timer.isRunning = true;
+      state.timer.intervalId = setInterval(() => {
+        if (state.timer.remainingSeconds > 0) {
+          state.timer.remainingSeconds--;
+          if (state.activeTopicId) {
+            state.timeByTopic[state.activeTopicId] = (state.timeByTopic[state.activeTopicId] || 0) + 1;
+            saveTimeByTopic();
+          }
+          updateTimerUI();
+        }
+        if (state.timer.remainingSeconds <= 0) {
+          pauseTimer();
+        }
+      }, 1000);
+      updateTimerUI();
+    }
+
+    function pauseTimer() {
+      state.timer.isRunning = false;
+      clearInterval(state.timer.intervalId);
+      state.timer.intervalId = null;
+      updateTimerUI();
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      state.timer.remainingSeconds = state.timer.durationSeconds;
+      updateTimerUI();
+    }
+
+    timerToggleBtn.addEventListener('click', () => state.timer.isRunning ? pauseTimer() : startTimer());
+    timerResetBtn.addEventListener('click', resetTimer);
+
+    durationBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.timer.durationSeconds = parseInt(btn.dataset.minutes, 10) * 60;
+        durationBtns.forEach(b => {
+          b.classList.remove('bg-white', 'dark:bg-night-card', 'text-bordeaux', 'dark:text-night-text', 'shadow-sm');
+          b.classList.add('text-muted', 'dark:text-night-muted');
+        });
+        btn.classList.add('bg-white', 'dark:bg-night-card', 'text-bordeaux', 'dark:text-night-text', 'shadow-sm');
+        btn.classList.remove('text-muted', 'dark:text-night-muted');
+        resetTimer();
+      });
+    });
+
+    // ==========================================
+    // AVIS
+    // ==========================================
+    const moodBtns = document.querySelectorAll('.mood-btn');
+    const reviewNoteInput = document.getElementById('review-note-input');
+    const saveReviewBtn = document.getElementById('save-review-btn');
+    const reviewsCountBadge = document.getElementById('reviews-count-badge');
+
+    moodBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.selectedMood = { label: btn.dataset.mood, emoji: btn.dataset.emoji };
+        moodBtns.forEach(b => b.classList.remove('border-coral', 'bg-coral-light', 'dark:bg-coral/20'));
+        btn.classList.add('border-coral', 'bg-coral-light', 'dark:bg-coral/20');
+      });
+    });
+
+    saveReviewBtn.addEventListener('click', () => {
+      if (!state.selectedMood) return showToast("Choisissez d'abord une humeur", '🤔');
+      const topic = getActiveTopic();
+      state.reviews.unshift({
+        id: Date.now(),
+        topicTitle: topic.title,
+        topicEmoji: topic.emoji || '💬',
+        mood: state.selectedMood.label,
+        moodEmoji: state.selectedMood.emoji,
+        note: reviewNoteInput.value.trim(),
+        date: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+      });
+      saveReviews();
+      state.selectedMood = null;
+      reviewNoteInput.value = '';
+      moodBtns.forEach(b => b.classList.remove('border-coral', 'bg-coral-light', 'dark:bg-coral/20'));
+      renderReviewsBadge();
+      showToast('Avis enregistré !', '💖');
+    });
+
+    const renderReviewsBadge = () => { reviewsCountBadge.textContent = state.reviews.length; };
+
+    // ==========================================
+    // ROUE TOURNANTE (CANVAS)
+    // ==========================================
+    const wheelCanvas = document.getElementById('wheel-canvas');
+    const wheelCtx = wheelCanvas.getContext('2d');
+    const wheelTopicEmojiEl = document.getElementById('wheel-topic-emoji');
+    const wheelTopicNameEl = document.getElementById('wheel-topic-name');
+    const wheelSubtitleEl = document.getElementById('wheel-subtitle');
+    const spinWheelBtn = document.getElementById('spin-wheel-btn');
+    const spinWheelLabel = document.getElementById('spin-wheel-label');
+    const wheelResultCard = document.getElementById('wheel-result-card');
+    const wheelResultText = document.getElementById('wheel-result-text');
+    const wheelMarkDoneBtn = document.getElementById('wheel-mark-done-btn');
+    const wheelSpinAgainBtn = document.getElementById('wheel-spin-again-btn');
+
+    const WHEEL_COLORS = ['#E06B65', '#F6BD60', '#FDE8E8', '#F4A261', '#FAF7F2', '#E88D87'];
+    let wheelState = { items: [], angle: 0, spinning: false, winnerIdx: null };
+
+    function prepareWheelItems() {
+      const topic = getActiveTopic();
+      if (!topic) return;
+      wheelTopicEmojiEl.textContent = topic.emoji || '💬';
+      wheelTopicNameEl.textContent = topic.title;
+      const unasked = topic.questions.map((q, idx) => ({ text: q.text, idx, done: q.done })).filter(q => !q.done);
+      if (unasked.length > 0) {
+        wheelState.items = unasked;
+        wheelSubtitleEl.textContent = `${unasked.length} question(s) restante(s)`;
+      } else {
+        wheelState.items = topic.questions.map((q, idx) => ({ text: q.text, idx }));
+        wheelSubtitleEl.textContent = topic.questions.length ? `Toutes posées ! Tirage complet (${topic.questions.length})` : 'Ajoutez des questions dans Discuter';
+      }
+      wheelResultCard.classList.add('hidden');
+    }
+
+    function drawWheel() {
+      const cx = wheelCanvas.width / 2;
+      const cy = wheelCanvas.height / 2;
+      const r = cx - 4;
+      const items = wheelState.items;
+      wheelCtx.clearRect(0, 0, wheelCanvas.width, wheelCanvas.height);
+
+      if (items.length === 0) {
+        wheelCtx.beginPath();
+        wheelCtx.arc(cx, cy, r, 0, Math.PI * 2);
+        wheelCtx.fillStyle = state.darkMode ? '#2E2525' : '#F2ECE1';
+        wheelCtx.fill();
+        wheelCtx.fillStyle = '#7A6868';
+        wheelCtx.font = '600 14px Inter, sans-serif';
+        wheelCtx.textAlign = 'center';
+        wheelCtx.fillText('Aucune question', cx, cy);
+        return;
+      }
+
+      const slice = (Math.PI * 2) / items.length;
+      items.forEach((item, i) => {
+        const start = wheelState.angle + i * slice;
+        const end = start + slice;
+        const color = WHEEL_COLORS[i % WHEEL_COLORS.length];
+
+        wheelCtx.beginPath();
+        wheelCtx.moveTo(cx, cy);
+        wheelCtx.arc(cx, cy, r, start, end);
+        wheelCtx.closePath();
+        wheelCtx.fillStyle = color;
+        wheelCtx.fill();
+        wheelCtx.strokeStyle = '#FFFFFF';
+        wheelCtx.lineWidth = 2;
+        wheelCtx.stroke();
+
+        wheelCtx.save();
+        wheelCtx.translate(cx, cy);
+        wheelCtx.rotate(start + slice / 2);
+        wheelCtx.textAlign = 'right';
+        wheelCtx.fillStyle = (color === '#E06B65' || color === '#E88D87') ? '#FFFFFF' : '#4A2525';
+        wheelCtx.font = '600 12px Inter, sans-serif';
+        const txt = item.text.length > 18 ? item.text.slice(0, 17) + '…' : item.text;
+        wheelCtx.fillText(txt, r - 16, 4);
+        wheelCtx.restore();
+      });
+    }
+
+    function spinWheel() {
+      if (wheelState.spinning || wheelState.items.length === 0) return;
+      wheelState.spinning = true;
+      wheelResultCard.classList.add('hidden');
+      spinWheelLabel.textContent = 'La roue tourne...';
+      const start = wheelState.angle;
+      const target = start + (5 + Math.random() * 3) * Math.PI * 2;
+      const t0 = performance.now();
+
+      function frame(now) {
+        const p = Math.min((now - t0) / 2800, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        wheelState.angle = start + (target - start) * ease;
+        drawWheel();
+        if (p < 1) return requestAnimationFrame(frame);
+
+        wheelState.spinning = false;
+        spinWheelLabel.textContent = 'Tourner la roue';
+        const slice = (Math.PI * 2) / wheelState.items.length;
+        const pointer = (-Math.PI / 2 - (wheelState.angle % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2);
+        const win = wheelState.items[Math.floor(pointer / slice) % wheelState.items.length];
+        if (win) {
+          wheelState.winnerIdx = win.idx;
+          wheelResultText.textContent = `« ${win.text} »`;
+          wheelResultCard.classList.remove('hidden');
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+
+    spinWheelBtn.addEventListener('click', spinWheel);
+    wheelSpinAgainBtn.addEventListener('click', spinWheel);
+    wheelMarkDoneBtn.addEventListener('click', () => {
+      const topic = getActiveTopic();
+      if (topic && wheelState.winnerIdx !== null && topic.questions[wheelState.winnerIdx]) {
+        topic.questions[wheelState.winnerIdx].done = true;
+        saveTopics();
+        renderActiveTopic();
+        prepareWheelItems();
+        drawWheel();
+        showToast('Question marquée comme posée !', '✅');
+      }
+    });
+
+    // ==========================================
+    // STATISTIQUES
+    // ==========================================
+    function renderStats() {
+      const total = state.reviews.length;
+      document.getElementById('stat-total-reviews').textContent = total;
+      let jadore = 0, sympa = 0, bof = 0;
+      state.reviews.forEach(r => {
+        if (r.mood === "J'adore") jadore++;
+        else if (r.mood === 'Sympa') sympa++;
+        else bof++;
+      });
+
+      const pct = (n) => total ? Math.round((n / total) * 100) : 0;
+      document.getElementById('mood-stat-jadore-text').textContent = `${jadore} (${pct(jadore)}%)`;
+      document.getElementById('mood-stat-jadore-bar').style.width = `${pct(jadore)}%`;
+      document.getElementById('mood-stat-sympa-text').textContent = `${sympa} (${pct(sympa)}%)`;
+      document.getElementById('mood-stat-sympa-bar').style.width = `${pct(sympa)}%`;
+      document.getElementById('mood-stat-bof-text').textContent = `${bof} (${pct(bof)}%)`;
+      document.getElementById('mood-stat-bof-bar').style.width = `${pct(bof)}%`;
+
+      const topEmoji = document.getElementById('stat-top-mood-emoji');
+      const topLabel = document.getElementById('stat-top-mood-label');
+      if (!total) { topEmoji.textContent = '✨'; topLabel.textContent = 'Aucun'; }
+      else if (jadore >= sympa && jadore >= bof) { topEmoji.textContent = '😍'; topLabel.textContent = "J'adore"; }
+      else if (sympa >= jadore && sympa >= bof) { topEmoji.textContent = '😊'; topLabel.textContent = 'Sympa'; }
+      else { topEmoji.textContent = '🤔'; topLabel.textContent = 'Bof'; }
+
+      const totalSecs = Object.values(state.timeByTopic).reduce((a, b) => a + (Number(b) || 0), 0);
+      document.getElementById('stat-total-time').textContent = formatTime(totalSecs);
+
+      let qTotal = 0, qDone = 0;
+      state.topics.forEach(t => { qTotal += t.questions.length; qDone += t.questions.filter(q => q.done).length; });
+      document.getElementById('stat-questions-done').textContent = `${qDone}/${qTotal}`;
+      document.getElementById('stat-questions-pct').textContent = `${qTotal ? Math.round((qDone / qTotal) * 100) : 0}%`;
+
+      const ranked = [...state.topics].map(t => ({
+        ...t,
+        secs: Number(state.timeByTopic[t.id] || 0),
+        done: t.questions.filter(q => q.done).length,
+        total: t.questions.length
+      })).sort((a, b) => (b.secs - a.secs) || (b.done - a.done));
+
+      const maxSecs = Math.max(...ranked.map(t => t.secs), 1);
+      document.getElementById('stat-topics-ranking').innerHTML = ranked.map((t, i) => `
+        <div class="p-3 rounded-2xl bg-cream/70 dark:bg-night-soft border border-creamDark dark:border-night-border flex flex-col gap-1.5">
+          <div class="flex items-center justify-between text-xs font-semibold">
+            <span class="text-bordeaux dark:text-night-text truncate">${i + 1}. ${t.emoji || '💬'} ${escapeHtml(t.title)}</span>
+            <span class="text-coral tabular-nums shrink-0">${formatTime(t.secs)}</span>
+          </div>
+          <div class="w-full h-1.5 bg-white dark:bg-night-card rounded-full overflow-hidden">
+            <div class="h-full bg-coral rounded-full" style="width:${t.secs ? Math.max(5, Math.round((t.secs / maxSecs) * 100)) : 0}%"></div>
+          </div>
+          <span class="text-[11px] text-muted dark:text-night-muted">Questions : ${t.done}/${t.total}</span>
+        </div>
+      `).join('');
+    }
+
+    // ==========================================
+    // EXPORT / IMPORT JSON
+    // ==========================================
+    document.getElementById('export-json-btn').addEventListener('click', () => {
+      const payload = { app: 'DateTalk', version: 2, exportedAt: new Date().toISOString(), topics: state.topics, reviews: state.reviews, timeByTopic: state.timeByTopic };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'datetalk-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('datetalk-data.json exporté !', '📥');
+    });
+
+    const importInput = document.getElementById('import-json-input');
+    document.getElementById('import-json-btn').addEventListener('click', () => { importInput.value = ''; importInput.click(); });
+    importInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (!Array.isArray(data.topics) || !Array.isArray(data.reviews)) throw new Error();
+          state.topics = data.topics;
+          state.reviews = data.reviews;
+          state.timeByTopic = data.timeByTopic || {};
+          state.activeTopicId = state.topics[0]?.id || null;
+          saveTopics(); saveReviews(); saveTimeByTopic();
+          renderAll();
+          showToast('Données importées !', '✅');
+        } catch {
+          showToast('Fichier JSON invalide', '⚠️');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    // ==========================================
+    // MODALES (AJOUT THÈME & AVIS)
+    // ==========================================
+    const addTopicModal = document.getElementById('add-topic-modal');
+    const newTopicEmoji = document.getElementById('new-topic-emoji');
+    document.getElementById('open-add-topic-btn').addEventListener('click', () => addTopicModal.classList.remove('hidden'));
+    document.getElementById('close-add-topic-btn').addEventListener('click', () => addTopicModal.classList.add('hidden'));
+    addTopicModal.addEventListener('click', (e) => { if (e.target === addTopicModal) addTopicModal.classList.add('hidden'); });
+    document.querySelectorAll('.emoji-preset').forEach(b => b.addEventListener('click', () => { newTopicEmoji.value = b.dataset.emoji; }));
+
+    document.getElementById('add-topic-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('new-topic-title').value.trim();
+      const emoji = newTopicEmoji.value.trim() || '💬';
+      const firstQ = document.getElementById('new-topic-question').value.trim();
+      if (!title) return;
+      const nt = { id: 'custom_' + Date.now(), emoji, title, questions: firstQ ? [{ text: firstQ, done: false }] : [] };
+      state.topics.push(nt);
+      state.activeTopicId = nt.id;
+      saveTopics();
+      e.target.reset();
+      addTopicModal.classList.add('hidden');
+      renderAll();
+      showToast(`Thème "${title}" ajouté !`, emoji);
+    });
+
+    const reviewsModal = document.getElementById('reviews-modal');
+    const reviewsModalList = document.getElementById('reviews-modal-list');
+    const reviewsModalFooter = document.getElementById('reviews-modal-footer');
+    document.getElementById('open-reviews-btn').addEventListener('click', () => {
+      if (state.reviews.length === 0) {
+        reviewsModalList.innerHTML = `<div class="text-center py-8 text-xs text-muted dark:text-night-muted">Aucun avis enregistré pour l'instant.</div>`;
+        reviewsModalFooter.classList.add('hidden');
+      } else {
+        reviewsModalFooter.classList.remove('hidden');
+        reviewsModalList.innerHTML = state.reviews.map(r => `
+          <div class="p-3 rounded-2xl bg-cream/70 dark:bg-night-soft border border-creamDark dark:border-night-border flex flex-col gap-1">
+            <div class="flex justify-between items-center text-xs font-semibold">
+              <span class="text-bordeaux dark:text-night-text">${r.topicEmoji} ${escapeHtml(r.topicTitle)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-white dark:bg-night-card text-bordeaux dark:text-night-text">${r.moodEmoji} ${escapeHtml(r.mood)}</span>
+            </div>
+            ${r.note ? `<p class="text-xs text-ink dark:text-night-text">« ${escapeHtml(r.note)} »</p>` : ''}
+            <span class="text-[10px] text-muted dark:text-night-muted">${r.date}</span>
+          </div>
+        `).join('');
+      }
+      reviewsModal.classList.remove('hidden');
+    });
+    document.getElementById('close-reviews-btn').addEventListener('click', () => reviewsModal.classList.add('hidden'));
+    reviewsModal.addEventListener('click', (e) => { if (e.target === reviewsModal) reviewsModal.classList.add('hidden'); });
+    document.getElementById('clear-reviews-btn').addEventListener('click', () => {
+      state.reviews = [];
+      saveReviews();
+      renderReviewsBadge();
+      reviewsModal.classList.add('hidden');
+      showToast('Avis effacés', '🗑️');
+    });
+
+    function renderAll() {
+      applyTheme();
+      renderTopics();
+      renderActiveTopic();
+      updateTimerUI();
+      renderReviewsBadge();
+      if (state.activeTab === 'roue') { prepareWheelItems(); drawWheel(); }
+      if (state.activeTab === 'stats') renderStats();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderAll);
+  </script>
+</body>
+</html>
