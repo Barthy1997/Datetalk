@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+  <defs>
+    
+    <linearGradient id="dateTalkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF4B7D" />
+      <stop offset="100%" stop-color="#7B2FF7" />
+    </linearGradient>
+    
+    
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#7B2FF7" flood-opacity="0.28" />
+    </filter>
+  </defs>
+
+  
+  <rect x="16" y="16" width="168" height="168" rx="42" fill="url(#dateTalkGrad)" filter="url(#softShadow)" />
+
+  
+  <path d="M52 72 C52 57.6 63.6 46 78 46 H122 C136.4 46 148 57.6 148 72 V106 C148 120.4 136.4 132 122 132 H88 L64 152 V132 H78 C63.6 132 52 120.4 52 106 Z" fill="#FFFFFF" />
+
+  
+  <path d="M100 112.5 C98.5 111.2 76 92.5 76 79 C76 70.7 82.7 64 91 64 C95.8 64 98.5 66.5 100 69 C101.5 66.5 104.2 64 109 64 C117.3 64 124 70.7 124 79 C124 92.5 101.5 111.2 100 112.5 Z" fill="url(#dateTalkGrad)" />
+</svg>
